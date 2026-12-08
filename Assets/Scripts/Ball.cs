@@ -2,46 +2,109 @@ using UnityEngine;
 
 public class Ball : MonoBehaviour
 {
-    public GameObject lblMessage;
-    
-    private bool showMessage = false;
-    public float speed;
-    private Vector3 startPos;
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
-    void Start()
+    public float speed = 8f;
+    public float maxBounceAngle = 60f;
+    public float minAngle = 20f;
+    public float paddleInfluence = 15f;
+    public Color normalColor = Color.white;
+    public Color piercingColor = new Color(1f, 0.45f, 0.2f);
+
+    private Rigidbody2D rb;
+    private SpriteRenderer sr;
+    private GameManager gm;
+    private bool moving = false;
+
+    void Awake()
     {
-        PushBall();
-        startPos = transform.position;
-        lblMessage.SetActive(false);
+        rb = GetComponent<Rigidbody2D>();
+        sr = GetComponent<SpriteRenderer>();
+        gm = GameObject.FindGameObjectWithTag("GameController").GetComponent<GameManager>();
     }
 
-    private void PushBall()
+    public void Launch()
     {
-        Rigidbody2D rb = GetComponent<Rigidbody2D>();
-        Vector3 randDirection = Random.insideUnitCircle;
-        rb.AddForce(randDirection.normalized * speed);
+        float x = Random.Range(-0.35f, 0.35f);
+        Launch(new Vector2(x, -1));
     }
 
-    // Update is called once per frame
-    void Update()
+    public void Launch(Vector2 direction)
     {
-        if (showMessage == true)
+        moving = true;
+        rb.linearVelocity = direction.normalized * speed;
+    }
+
+    public void Stop()
+    {
+        moving = false;
+        rb.linearVelocity = Vector2.zero;
+    }
+
+    public Vector2 GetDirection()
+    {
+        return rb.linearVelocity.normalized;
+    }
+
+    public void SetPiercing(bool active)
+    {
+        if (active)
         {
-            if (Input.GetKeyDown(KeyCode.Space))
-            {
-                lblMessage.SetActive(false);
-                PushBall();
-            }
+            sr.color = piercingColor;
+        }
+        else
+        {
+            sr.color = normalColor;
         }
     }
 
-    public void Restart()
+    void FixedUpdate()
     {
-        GetComponent<Rigidbody2D>().linearVelocity = Vector2.zero;
-        transform.position = startPos;
-        showMessage = true;
-        lblMessage.SetActive(true);
+        if (!moving) return;
+
+        Vector2 direction = rb.linearVelocity.normalized;
+        if (direction == Vector2.zero)
+        {
+            direction = Vector2.down;
+        }
+
+        float minY = Mathf.Sin(minAngle * Mathf.Deg2Rad);
+        if (Mathf.Abs(direction.y) < minY)
+        {
+            float signY = direction.y >= 0 ? 1 : -1;
+            float signX = direction.x >= 0 ? 1 : -1;
+            direction = new Vector2(signX * Mathf.Sqrt(1 - minY * minY), signY * minY);
+        }
+
+        rb.linearVelocity = direction * speed;
     }
 
+    private void OnCollisionEnter2D(Collision2D other)
+    {
+        Player player = other.gameObject.GetComponent<Player>();
 
+        if (player != null)
+        {
+            if (transform.position.y > player.transform.position.y)
+            {
+                BounceOnPaddle(player);
+            }
+            gm.PlaySound(gm.paddleSound, 0.6f);
+        }
+        else if (other.gameObject.GetComponent<Brick>() == null)
+        {
+            gm.PlaySound(gm.wallSound, 0.4f);
+        }
+    }
+
+    void BounceOnPaddle(Player player)
+    {
+        float halfWidth = player.GetComponent<Collider2D>().bounds.extents.x;
+        float offset = (transform.position.x - player.transform.position.x) / halfWidth;
+        offset = Mathf.Clamp(offset, -1, 1);
+
+        float angle = offset * maxBounceAngle + player.direction * paddleInfluence;
+        angle = Mathf.Clamp(angle, -maxBounceAngle, maxBounceAngle);
+
+        Vector2 direction = Quaternion.Euler(0, 0, -angle) * Vector2.up;
+        rb.linearVelocity = direction * speed;
+    }
 }

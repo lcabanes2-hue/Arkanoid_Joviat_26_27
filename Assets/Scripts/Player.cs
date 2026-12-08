@@ -1,43 +1,71 @@
-using System;
 using UnityEngine;
 
 public class Player : MonoBehaviour
 {
-    public float speed;
+    public float speed = 10;
     public KeyCode keyLeft;
     public KeyCode keyRight;
+    public float bigScale = 1.6f;
 
     public GameObject border_right;
     public GameObject border_left;
-    
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
+
+    [HideInInspector] public float direction = 0;
+
+    private Rigidbody2D rb;
+    private Vector3 normalScale;
+    private float bigTimer = 0;
+
     void Start()
     {
-        Debug.Log("Start");
+        rb = GetComponent<Rigidbody2D>();
+        normalScale = transform.localScale;
     }
 
-    // Update is called once per frame
     void Update()
     {
-        
+        if (bigTimer > 0)
+        {
+            bigTimer -= Time.deltaTime;
+            if (bigTimer <= 0)
+            {
+                ResetSize();
+            }
+        }
     }
 
     private void FixedUpdate()
     {
-        Debug.Log("FixedUpdate");
-        if (Input.GetKey(keyRight) &&
-            transform.position.x < border_right.transform.position.x)
+        direction = 0;
+        if (Input.GetKey(keyRight) || Input.GetKey(KeyCode.RightArrow))
         {
-            //Right:
-            transform.position += Vector3.right * Time.fixedDeltaTime*speed;
+            direction += 1;
         }
-        
-        if (Input.GetKey(keyLeft)  &&
-            transform.position.x > border_left.transform.position.x)
+        if (Input.GetKey(keyLeft) || Input.GetKey(KeyCode.LeftArrow))
         {
-            //Left:
-            transform.position -= Vector3.right * Time.fixedDeltaTime*speed;
+            direction -= 1;
         }
-        
+
+        float halfWidth = GetComponent<Collider2D>().bounds.extents.x;
+        float minX = border_left.GetComponent<Collider2D>().bounds.max.x + halfWidth;
+        float maxX = border_right.GetComponent<Collider2D>().bounds.min.x - halfWidth;
+
+        Vector2 pos = rb.position;
+        pos.x = Mathf.Clamp(pos.x + direction * speed * Time.fixedDeltaTime, minX, maxX);
+        rb.MovePosition(pos);
+    }
+
+    public void Expand(float time)
+    {
+        transform.localScale = new Vector3(normalScale.x * bigScale, normalScale.y, normalScale.z);
+        bigTimer = time;
+    }
+
+    public void ResetSize()
+    {
+        if (normalScale == Vector3.zero) return;
+
+        transform.localScale = normalScale;
+        bigTimer = 0;
     }
 }

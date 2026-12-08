@@ -1,31 +1,24 @@
-using System;
 using UnityEngine;
 
 public class DeathZone : MonoBehaviour
 {
+    private GameManager gm;
 
-    
-
-     
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
-        
-    }
-
-    // Update is called once per frame
-    void Update()
-    {
-        
+        gm = GameObject.FindGameObjectWithTag("GameController").GetComponent<GameManager>();
     }
 
     private void OnTriggerEnter2D(Collider2D other)
     {
-        if (other.gameObject.name == "Ball")
+        Ball b = other.GetComponent<Ball>();
+        if (b != null)
         {
-            Ball b = other.gameObject.GetComponent<Ball>();
-            b.Restart();
-            
+            gm.BallLost(b);
+        }
+        else if (other.GetComponent<PowerUp>() != null)
+        {
+            Destroy(other.gameObject);
         }
     }
 }
